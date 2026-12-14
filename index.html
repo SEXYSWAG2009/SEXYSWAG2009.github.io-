@@ -16,6 +16,7 @@ body {
     padding: 80px 20px 60px 20px;
     box-sizing: border-box;
     letter-spacing: -0.02em;
+    --edge: clamp(20px, 6vw, 120px);
 }
 h1 { color: #fff; font-weight: 800; font-size: 42px; margin: 0; }
 .subtitle { color: #8b949e; font-weight: normal; margin-top: 6px; }
@@ -117,6 +118,93 @@ p { line-height: 1.5; }
 #lightbox.show { display: flex; }
 #lightbox img, #lightbox video { max-width: 92vw; max-height: 88vh; border-radius: 8px; }
 .grid-item video { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+/* лента работ: на ПК едет вбок, на телефоне — вниз как в тиктоке */
+.strip {
+    display: flex; gap: 20px; margin-top: 20px;
+    overflow-x: auto; overflow-y: hidden;
+    scroll-snap-type: x mandatory;
+    padding: 4px 2px 16px;
+    scrollbar-width: thin; scrollbar-color: #2d333b transparent;
+}
+.strip .grid-item {
+    flex: 0 0 auto;
+    height: min(60vh, 600px);
+    aspect-ratio: auto; background: none;
+    scroll-snap-align: start;
+}
+.strip .grid-item img,
+.strip .grid-item video {
+    height: 100%; width: auto; max-width: none;
+}
+.strip::-webkit-scrollbar { height: 8px; }
+.strip::-webkit-scrollbar-thumb { background: #2d333b; border-radius: 4px; }
+
+/* на ПК лента шире текстовой колонки, но с полями по краям экрана */
+@media (min-width: 601px) {
+    html { overflow-x: hidden; }
+    .strip {
+        margin-left: calc(-50vw + 50% + var(--edge));
+        margin-right: calc(-50vw + 50% + var(--edge));
+        scroll-snap-type: none;
+    }
+    /* подпись раздела и управление встают по левому краю ленты */
+    #gallery > .back, #gallery > h2, #gallery > .auto,
+    #anims > .back, #anims > h2, #anims > .auto {
+        margin-left: calc(-50vw + 50% + var(--edge) + 2px);
+    }
+    #gallery-grid .grid-item { height: min(48vh, 480px); }
+    #anims-grid .grid-item { height: min(62vh, 620px); }
+}
+
+/* автопрокрутка: иконка, подпись под ней и полоса оставшегося времени */
+.auto {
+    display: flex; flex-direction: column; align-items: flex-start; gap: 9px;
+    margin: 0 0 18px;
+}
+.auto-btn {
+    width: 52px; height: 52px; padding: 0;
+    display: grid; place-items: center;
+    border: 1px solid #4a9eff; border-radius: 50%;
+    background: #1f6feb; color: #fff;
+    box-shadow: 0 0 0 1px rgba(121,192,255,.18), 0 8px 20px rgba(31,111,235,.35);
+    cursor: pointer; -webkit-appearance: none; appearance: none;
+    transition: border-color .2s ease, background-color .2s ease, color .2s ease, box-shadow .2s ease, transform .15s ease;
+}
+.auto-btn:hover { border-color: #79c0ff; background: #2f81f7; color: #fff;
+    box-shadow: 0 0 0 1px rgba(121,192,255,.32), 0 10px 26px rgba(47,129,247,.5); }
+.auto-btn:active { transform: scale(.93); }
+.auto-btn:focus-visible { outline: 1px solid #79c0ff; outline-offset: 3px; }
+.auto-btn svg { width: 20px; height: 20px; display: block; fill: currentColor; }
+.auto:not(.is-on) .auto-btn { background: #16273a; border-color: #2f5b85; color: #79c0ff; box-shadow: none; }
+.auto:not(.is-on) .auto-btn:hover { background: #1b3350; border-color: #79c0ff; color: #a5d6ff; }
+.auto-label {
+    color: #8b949e; font-size: 13px; font-weight: bold;
+    letter-spacing: .02em; line-height: 1;
+    transition: color .2s ease;
+}
+.auto.is-on .auto-label { color: #e2e8f0; }
+.auto-bar {
+    display: block; width: 176px; height: 3px;
+    background: rgba(255,255,255,.09); border-radius: 2px; overflow: hidden;
+}
+.auto-bar i {
+    display: block; width: 0; height: 100%;
+    background: #79c0ff; border-radius: 2px;
+    will-change: width, background-color;
+}
+@media (max-width: 600px) {
+    .strip {
+        flex-direction: column;
+        overflow-x: hidden; overflow-y: auto;
+        scroll-snap-type: y mandatory;
+        height: calc(100svh - 324px);
+        -webkit-overflow-scrolling: touch;
+    }
+    .strip .grid-item { height: calc(100svh - 364px); width: 100%; }
+    .strip .grid-item img,
+    .strip .grid-item video { width: 100%; height: 100%; max-width: none; object-fit: contain; }
+}
 </style>
 </head>
 <body>
@@ -131,7 +219,7 @@ p { line-height: 1.5; }
 </div>
 
 <!-- музыка: файл musik.mp3 рядом с index.html, старт по клику на дверь -->
-<audio id="bg-music" loop preload="auto">
+<audio id="bg-music" loop preload="none">
     <source src="musik.mp3" type="audio/mpeg">
 </audio>
 <div class="volume-box" title="громкость">
@@ -176,14 +264,21 @@ p { line-height: 1.5; }
 <section id="gallery">
     <span class="link back" onclick="go('main')">← back</span>
     <h2>gallery</h2>
-    <div class="grid-container" id="gallery-grid"></div>
+    <div class="auto is-on" data-for="gallery-grid">
+        <button class="auto-btn" type="button" aria-pressed="true" aria-label="autoplay" title="autoplay">
+            <svg class="i-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.4 10.3h10.3V6.4L21 12l-7.3 5.6v-3.9H3.4z"/></svg>
+        </button>
+        <span class="auto-label">autoplay</span>
+        <span class="auto-bar" aria-hidden="true"><i></i></span>
+    </div>
+    <div class="strip" id="gallery-grid"></div>
 </section>
 
 <!-- ANIMATIONS -->
 <section id="anims">
     <span class="link back" onclick="go('main')">← back</span>
     <h2>animations</h2>
-    <div class="grid-container" id="anims-grid"></div>
+    <div class="strip" id="anims-grid"></div>
 </section>
 
 <!-- просмотр картинок/видео поверх сайта -->
@@ -207,17 +302,21 @@ const ANIMS_DIR = "animations";
 const GITHUB_OWNER = "";
 const GITHUB_REPO = "";
 const FALLBACK_WORKS = [
-    "works/work1.jpg",
-    "works/work2.jpg",
-    "works/work3.jpg",
-    "works/work4.png",
-    "works/work5.jpg",
-    "works/work6.jpg",
-    "works/work7.jpg",
+    "works/work1.jpg",  "works/work2.jpg",  "works/work3.jpg",
+    "works/work4.jpg",  "works/work5.jpg",  "works/work6.jpg",
+    "works/work7.jpg",  "works/work8.jpg",  "works/work9.jpg",
+    "works/work10.jpg", "works/work11.jpg", "works/work12.jpg",
+    "works/work13.jpg", "works/work14.jpg", "works/work15.webp",
+    "works/work16.jpg",
 ];
-const FALLBACK_ANIMS = ["animations/anim1.mp4", "animations/anim2.mp4", "animations/anim3.mp4"];
+const FALLBACK_ANIMS = [
+    "animations/anim1.mp4", "animations/anim2.mp4", "animations/anim3.mp4",
+    "animations/anim4.mp4", "animations/anim5.mp4",
+];
 function isImg(name) { return /\.(jpe?g|png|gif|webp|bmp|avif)$/i.test(name); }
 function isVideo(name) { return /\.(mp4|webm|ogv|mov|m4v)$/i.test(name); }
+// порядок как у людей: work2 раньше work10, а не наоборот
+const naturalSort = (a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' });
 // просмотр без новых вкладок - и на телефоне норм
 function openLightbox(src) {
     const box = document.getElementById('lightbox');
@@ -227,6 +326,7 @@ function openLightbox(src) {
     if (isVideo(src)) {
         img.style.display = "none";
         vid.style.display = "block";
+        vid.muted = false;
         vid.src = src;
         vid.play().catch(()=>{});
     } else {
@@ -258,7 +358,7 @@ function drawWorks(list) {
         a.href = "javascript:void(0)";
         a.addEventListener('click', (e) => { e.preventDefault(); openLightbox(src); });
         const img = document.createElement('img');
-        img.src = src; img.alt = src; img.loading = "lazy";
+        img.src = src; img.alt = src; img.loading = "lazy"; img.decoding = "async";
         img.onerror = () => { a.remove(); };
         a.appendChild(img);
         grid.appendChild(a);
@@ -276,6 +376,7 @@ function drawAnims(list) {
         a.addEventListener('click', (e) => { e.preventDefault(); openLightbox(src); });
         const v = document.createElement('video');
         v.src = src; v.muted = true; v.playsInline = true; v.preload = "metadata";
+        v.loop = false;
         v.onerror = () => { a.remove(); };
         a.appendChild(v);
         grid.appendChild(a);
@@ -299,14 +400,14 @@ async function loadGallery() {
         const rW = await fetch(apiW);
         if (rW.ok) {
             const files = await rW.json();
-            const imgs = files.filter(f => f.type === "file" && isImg(f.name)).map(f => WORKS_DIR + "/" + f.name).sort();
+            const imgs = files.filter(f => f.type === "file" && isImg(f.name)).map(f => WORKS_DIR + "/" + f.name).sort(naturalSort);
             if (imgs.length) drawWorks(imgs); else drawWorks(FALLBACK_WORKS);
         } else drawWorks(FALLBACK_WORKS);
         const apiA = "https://api.github.com/repos/" + owner + "/" + repo + "/contents/" + ANIMS_DIR;
         const rA = await fetch(apiA);
         if (rA.ok) {
             const files = await rA.json();
-            const vids = files.filter(f => f.type === "file" && isVideo(f.name)).map(f => ANIMS_DIR + "/" + f.name).sort();
+            const vids = files.filter(f => f.type === "file" && isVideo(f.name)).map(f => ANIMS_DIR + "/" + f.name).sort(naturalSort);
             drawAnims(vids);
         } else drawAnims(FALLBACK_ANIMS);
     } catch(e) { drawWorks(FALLBACK_WORKS); drawAnims(FALLBACK_ANIMS); }
@@ -423,8 +524,276 @@ if (muteBtn && music) {
 }
 </script>
 
+<script>
+// ЛЕНТА РАБОТ.
+// ПК: работы едут сами — медленно и постоянно. Курсор на работе приостанавливает
+// ленту и чуть подъезжает к этой работе. Дойдя до края, лента плавно разворачивается
+// и едет обратно — без зацикливания.
+// Телефон: вертикально как в тиктоке, шаг раз в 4 секунды, на краю тоже разворот.
+(function initStrips(){
+    const STEP_MS   = 4000;  // сколько держится одна работа на телефоне
+    const SCROLL_MS = 850;   // длительность перехода между работами
+    const SPEED     = 64;    // px/сек — скорость непрерывного дрейфа на ПК
+    const PULL      = 0.3;   // насколько (доля ширины) подъезжаем к работе под курсором
+
+    const lb = document.getElementById('lightbox');
+    const strips = [...document.querySelectorAll('.strip')];
+    if (!strips.length) return;
+    const fine = matchMedia('(hover:hover) and (min-width:601px)');
+
+    const lbOpen  = ()=> !!(lb && lb.classList.contains('show'));
+    const isHoriz = (s)=> s.scrollWidth > s.clientWidth + 4;
+    const maxOf   = (s)=> Math.max(0, isHoriz(s) ? s.scrollWidth - s.clientWidth : s.scrollHeight - s.clientHeight);
+
+    function contentOffsets(s){
+        const base = s.getBoundingClientRect();
+        const h = isHoriz(s);
+        return [...s.children].map(k=>{
+            const r = k.getBoundingClientRect();
+            return (h ? r.left - base.left : r.top - base.top) + (h ? s.scrollLeft : s.scrollTop);
+        });
+    }
+    // мягкий переход между работами (телефон): разгон и торможение
+    function easeScroll(s, target){
+        if (s._raf){ cancelAnimationFrame(s._raf); s._raf = 0; }
+        const from = s.scrollTop;
+        const dist = Math.max(0, Math.min(maxOf(s), target)) - from;
+        if (Math.abs(dist) < 2) return;
+        s.style.scrollSnapType = 'none';   // снап выключен, иначе он дёргает кадр посреди движения
+        const t0 = performance.now();
+        const tick = (t)=>{
+            const k = Math.min(1, (t - t0) / SCROLL_MS);
+            const e = k < .5 ? 4*k*k*k : 1 - Math.pow(-2*k + 2, 3) / 2;
+            s.scrollTop = from + dist * e;
+            if (k < 1) s._raf = requestAnimationFrame(tick);
+            else { s._raf = 0; s.style.scrollSnapType = ''; }
+        };
+        s._raf = requestAnimationFrame(tick);
+    }
+    // шаг на одну работу; false = упёрлись в край, пора разворачиваться
+    function stepStrip(s, dir){
+        const pos = s.scrollTop, max = maxOf(s), offs = contentOffsets(s);
+        if (dir > 0){
+            // последняя работа может стоять ниже предела прокрутки — до неё не доехать,
+            // поэтому берём только реально достижимые позиции
+            const next = offs.findIndex(o => o > pos + 8 && o <= max - 2);
+            if (next !== -1){ easeScroll(s, offs[next]); return true; }
+            if (pos < max - 8){ easeScroll(s, max); return true; }   // последняя работа — доезжаем до упора
+            return false;
+        }
+        let prev = -1;
+        for (let i = offs.length - 1; i >= 0; i--){ if (offs[i] < pos - 8){ prev = i; break; } }
+        if (prev === -1) return false;
+        easeScroll(s, offs[prev]);
+        return true;
+    }
+
+    strips.forEach(s=>{
+        const wrap = document.querySelector('.auto[data-for="' + s.id + '"]');
+        const btn  = wrap ? wrap.querySelector('.auto-btn') : null;
+        const bar  = wrap ? wrap.querySelector('.auto-bar i') : null;
+
+        // раздел без блока управления (видео) не крутится сам — только колесо/свайп
+        let auto = wrap ? wrap.classList.contains('is-on') : false;
+        let dir = 1;             // куда едет лента на ПК
+        let vel = 0;             // сглаженная скорость дрейфа
+        let hoverCard = null;    // работа под курсором
+        let hoverTo = 0;         // куда подтягиваемся, пока курсор на ней
+        let wheelTo = -1;        // цель плавного докручивания колесом
+        let hold = 0;            // пауза после ручного листания
+        let acc = 0, rate = 0;   // телефон: накопленное время и сглаживание шага
+        let mobDir = 1;
+        let prevT = 0, wasVisible = false, tickNo = 0, progW = -1, progC = -1;
+
+        // шкала: плавно разгоняется, замедляется к концу и растворяется в цвете пустого трека
+        function setBar(p){
+            if (!bar) return;
+            p = p < 0 ? 0 : p > 1 ? 1 : p;
+            // ровно до 70%, дальше плавное замедление и затухание в цвет пустого трека
+            let e = p;
+            if (p > .7){ const u = (p - .7) / .3; e = .7 + .3 * (u + u*u - u*u*u); }
+            const w = Math.round(e * 1000) / 10;
+            if (Math.abs(w - progW) >= 0.2){ bar.style.width = w + '%'; progW = w; }
+            const q = e < .7 ? 0 : Math.round(((e - .7) / .3) * 20);
+            if (q !== progC){
+                progC = q;
+                const m = q / 20, k = m*m*(3-2*m);
+                bar.style.backgroundColor = 'rgb(' + Math.round(121 + (41-121)*k) + ',' +
+                    Math.round(192 + (42-192)*k) + ',' + Math.round(255 + (45-255)*k) + ')';
+            }
+        }
+        function setAuto(on){
+            auto = on;
+            if (wrap){ wrap.classList.toggle('is-on', on); wrap.classList.toggle('is-off', !on); }
+            if (btn) btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+            vel = 0; rate = 0; acc = 0;
+            setBar(0);
+        }
+        setAuto(auto);
+        if (btn) btn.addEventListener('click', ()=> setAuto(!auto));
+
+        // ручное листание отодвигает автопрокрутку
+        function stopEase(){
+            if (s._raf){ cancelAnimationFrame(s._raf); s._raf = 0; s.style.scrollSnapType = ''; }
+        }
+        s.addEventListener('pointerdown', ()=>{
+            hold = performance.now() + 2200;
+            stopEase();
+        }, {passive:true});
+        s.addEventListener('touchstart', ()=>{
+            hold = performance.now() + 2600;
+            stopEase();
+        }, {passive:true});
+
+        if (fine.matches){
+            // курсор на работе: лента замирает и чуть подъезжает к этой работе
+            s.addEventListener('pointermove', (e)=>{
+                if (lbOpen() || !auto) return;
+                const card = e.target.closest ? e.target.closest('.grid-item') : null;
+                if (!card || !s.contains(card) || card === hoverCard) return;
+                hoverCard = card;
+                const cr = card.getBoundingClientRect();
+                const center = cr.left + cr.width / 2 - s.getBoundingClientRect().left + s.scrollLeft;
+                const view = s.clientWidth / 2 + s.scrollLeft;
+                const lim = Math.min(cr.width * PULL, s.clientWidth * .35);
+                let to = s.scrollLeft + (center - view) * .6;
+                to = Math.max(s.scrollLeft - lim, Math.min(s.scrollLeft + lim, to));
+                hoverTo = Math.max(0, Math.min(maxOf(s), to));
+                hold = 0;
+            }, {passive:true});
+            s.addEventListener('pointerleave', ()=>{
+                if (!hoverCard) return;
+                hoverCard = null;
+                hold = performance.now() + 300;   // мягко возвращаемся к дрейфу
+            });
+        }
+
+        // колесо листает ленту (а не страницу) и докручивает плавно, без рывков
+        s.addEventListener('wheel', (e)=>{
+            if (!isHoriz(s) || lbOpen()) return;
+            e.preventDefault();
+            const d = Math.abs(e.deltaY) > Math.abs(e.deltaX) ? e.deltaY : e.deltaX;
+            const base = wheelTo >= 0 ? wheelTo : s.scrollLeft;   // щелчки складываются
+            wheelTo = Math.max(0, Math.min(maxOf(s), base + d));
+            hoverCard = null;
+            stopEase();
+            hold = performance.now() + 1500;
+        }, {passive:false});
+
+        // видео: играет только то, что в кадре, без звука и без зацикливания
+        function syncVideos(){
+            const b = s.getBoundingClientRect();
+            s.querySelectorAll('video').forEach(v=>{
+                const r = v.getBoundingClientRect();
+                const vis = r.right > b.left + 6 && r.left < b.right - 6 && r.bottom > b.top && r.top < b.bottom;
+                if (vis){
+                    if (v.ended){ try { v.currentTime = 0; } catch(_){} }
+                    if (v.paused){ v.muted = true; v.play().catch(()=>{}); }
+                } else if (!v.paused) v.pause();
+            });
+        }
+
+        function loop(t){
+            s._loop = requestAnimationFrame(loop);
+            if (!s.offsetParent){ wasVisible = false; prevT = 0; wheelTo = -1; return; }   // раздел скрыт
+            if ((tickNo++ % 15) === 0) syncVideos();
+            if (!prevT || !wasVisible){ prevT = t; wasVisible = true; return; }
+            const dt = Math.min(64, t - prevT);
+            prevT = t;
+            const now = performance.now();
+            if (hold && now >= hold) hold = 0;
+            const paused = !auto || document.hidden || lbOpen() || hold > 0 || !!hoverCard;
+
+            if (isHoriz(s)){
+                // ПК: непрерывный медленный дрейф, на краю плавный разворот
+                const max = maxOf(s);
+                if (max <= 2) return;
+                if (wheelTo >= 0){
+                    // плавное докручивание к цели колеса
+                    const k = 1 - Math.exp(-dt / 130);
+                    const nx = s.scrollLeft + (wheelTo - s.scrollLeft) * k;
+                    if (Math.abs(wheelTo - nx) < 0.6){ s.scrollLeft = wheelTo; wheelTo = -1; }
+                    else s.scrollLeft = nx;
+                    setBar(dir > 0 ? s.scrollLeft / max : (max - s.scrollLeft) / max);
+                    return;
+                }
+                if (hoverCard && auto && !lbOpen() && !hold){
+                    const k = 1 - Math.exp(-dt / 150);
+                    s.scrollLeft = Math.max(0, Math.min(max, s.scrollLeft + (hoverTo - s.scrollLeft) * k));
+                    setBar(dir > 0 ? s.scrollLeft / max : (max - s.scrollLeft) / max);
+                    return;
+                }
+                if (paused && Math.abs(vel) < 0.3){ vel = 0; return; }  // стоим — и шкала стоит
+                const left = dir > 0 ? (max - s.scrollLeft) : s.scrollLeft;
+                const soft = Math.min(1, Math.max(.45, left / 40));     // у края притормаживаем
+                const want = paused ? 0 : dir * SPEED * soft;
+                vel += (want - vel) * (1 - Math.exp(-dt / 260));
+                let nx = s.scrollLeft + vel * dt / 1000;
+                if (nx >= max){ nx = max; dir = -1; vel = 0; }
+                else if (nx <= 0){ nx = 0; dir = 1; vel = 0; }
+                s.scrollLeft = nx;
+                setBar(dir > 0 ? nx / max : (max - nx) / max);
+                return;
+            }
+
+            // телефон: шаг раз в 4 секунды, на краю разворот
+            if (s._raf){ setBar(0); return; }
+            rate += ((paused ? 0 : 1) - rate) * (1 - Math.exp(-dt / 220));
+            acc += dt * rate;
+            if (acc >= STEP_MS){
+                acc = 0;
+                if (!stepStrip(s, mobDir)){ mobDir = -mobDir; stepStrip(s, mobDir); }
+            }
+            setBar(acc / STEP_MS);
+        }
+        requestAnimationFrame(loop);
+
+        // ширина клетки = пропорция кадра, чтобы лента не прыгала при загрузке
+        function fitCell(cell){
+            if (!cell) return;
+            if (!isHoriz(s)){ cell.style.width = ''; return; }
+            const media = cell.querySelector('img,video');
+            if (!media) return;
+            const h = cell.getBoundingClientRect().height;
+            if (!h) return;
+            const w = media.naturalWidth || media.videoWidth;
+            const hh = media.naturalHeight || media.videoHeight;
+            if (w && hh) cell.style.width = Math.round(h * (w / hh)) + 'px';
+        }
+        new MutationObserver(muts=>{
+            muts.forEach(m=>m.addedNodes.forEach(n=>{
+                if (!(n instanceof Element)) return;
+                const cell = n.matches('.grid-item') ? n : n.closest('.grid-item');
+                const media = cell ? cell.querySelector('img,video') : (n.matches('img,video') ? n : null);
+                if (!cell || !media) return;
+                const run = ()=> fitCell(cell);
+                media.addEventListener('load', run, {once:true});
+                media.addEventListener('loadeddata', run, {once:true});
+                if (media.complete && media.naturalWidth) run();
+                if (media.readyState >= 2) run();
+            }));
+        }).observe(s, {childList:true});
+        let rzT = 0;
+        addEventListener('resize', ()=>{
+            clearTimeout(rzT);
+            rzT = setTimeout(()=> s.querySelectorAll('.grid-item').forEach(c => fitCell(c)), 160);
+        });
+    });
+})();
+</script>
+
 <!-- статистика: GoatCounter, без cookie, данные видны только владельцу -->
-<script data-goatcounter="https://sexyswag2009.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+<script>
+// счётчик только на сайте (http/https): из локального файла адрес //gc... Windows
+// трактует как сетевой путь и страница подвисает
+if (/^https?:$/.test(location.protocol)) {
+    var gcS = document.createElement("script");
+    gcS.async = true;
+    gcS.src = "https://gc.zgo.at/count.js";
+    gcS.setAttribute("data-goatcounter", "https://sexyswag2009.goatcounter.com/count");
+    document.head.appendChild(gcS);
+}
+</script>
 <script>
 (function initEnterTracking() {
     var sw = document.getElementById('light-switch');
