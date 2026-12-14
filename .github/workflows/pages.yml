@@ -27,10 +27,16 @@ jobs:
       - name: Configure Pages
         uses: actions/configure-pages@v5
 
+      - name: Collect site files
+        run: |
+          mkdir -p _site
+          cp index.html musik.mp3 switch.mp3 _site/
+          cp -r works animations _site/
+
       - name: Upload site
         uses: actions/upload-pages-artifact@v3
         with:
-          path: .
+          path: _site
 
       - name: Deploy
         id: deploy
